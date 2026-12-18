@@ -16,7 +16,14 @@ export function Navbar({ executionMode }: NavbarProps) {
     { href: "/cards/", label: "Table Cards" },
   ];
 
-  const isAws = executionMode?.startsWith("aws");
+  const defaultMode =
+    typeof process !== "undefined" &&
+    process.env.NEXT_PUBLIC_API_URL &&
+    !process.env.NEXT_PUBLIC_API_URL.includes("127.0.0.1")
+      ? "aws-ap-southeast-2"
+      : "local-python";
+  const resolvedMode = executionMode || defaultMode;
+  const isAws = resolvedMode.startsWith("aws");
 
   return (
     <header className="no-print border-b border-[#D9D0C1] bg-[#FAF7F2]/95 backdrop-blur-xs sticky top-0 z-30">
@@ -61,7 +68,7 @@ export function Navbar({ executionMode }: NavbarProps) {
                 isAws ? "bg-[#D97706]" : "bg-[#2D6A4F]"
               }`}
             />
-            <span>{executionMode || "local-python"}</span>
+            <span>{resolvedMode}</span>
           </div>
         </div>
       </div>

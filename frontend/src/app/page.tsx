@@ -137,6 +137,30 @@ export default function StudioPage() {
       .slice(0, 20);
   }, [state, searchQuery]);
 
+  function applySolveUpdate(
+    res: Awaited<ReturnType<typeof runSolve>>,
+    overrides?: Partial<Pick<BaithakState, "guests" | "exclusions">>
+  ) {
+    setState((prev) =>
+      prev
+        ? {
+            ...prev,
+            ...overrides,
+            assignments: res.assignments,
+            table_comfort: res.table_comfort,
+            metrics: res.metrics,
+            moves: res.moves,
+            worker_runs: res.worker_runs,
+            execution_mode: res.execution_mode,
+            execution_arn: res.execution_arn,
+            saved_plan_id: res.saved_plan_id,
+            cloudwatch_logged: res.cloudwatch_logged,
+            sns_message_id: res.sns_message_id,
+          }
+        : prev
+    );
+  }
+
   async function handleFullResolve() {
     if (!state) return;
     setBusy("Running 6× parallel annealing workers…");
@@ -147,23 +171,7 @@ export default function StudioPage() {
         exclusions: state.exclusions,
         baseline_assignments: null,
       });
-      setState((prev) =>
-        prev
-          ? {
-              ...prev,
-              assignments: res.assignments,
-              table_comfort: res.table_comfort,
-              metrics: res.metrics,
-              moves: res.moves,
-              worker_runs: res.worker_runs,
-              execution_mode: res.execution_mode,
-              execution_arn: res.execution_arn,
-              saved_plan_id: res.saved_plan_id,
-              cloudwatch_logged: res.cloudwatch_logged,
-              sns_message_id: res.sns_message_id,
-            }
-          : prev
-      );
+      applySolveUpdate(res);
       setStatusBanner(
         `Solved ${res.metrics.seated_guests} seats in ${res.metrics.duration_ms}ms (${res.execution_mode}).`
       );
@@ -178,11 +186,20 @@ export default function StudioPage() {
     if (!state || shockwaveApplied) return;
     setBusy("Adding 12 Kanpur guests · minimal-diff re-solving…");
     try {
-      const nextGuests = [...state.guests, ...state.shockwave_guests];
-      // Also add a live family twist: Tauji Kailash Gupta ≠ Rameshwar Uncle
+      const existingIds = new Set(state.guests.map((g) => g.id));
+      const newArrivals = state.shockwave_guests.filter((g) => !existingIds.has(g.id));
+      const nextGuests = [...state.guests, ...newArrivals];
+
+      // Also add a live family twist: Tauji Kailash Gupta ≠ Rameshwar Uncle (deduplicated)
       const nextExclusions: [string, string][] = [...state.exclusions];
       if (state.shockwave_guests[0]) {
-        nextExclusions.push(["G-007", state.shockwave_guests[0].id]);
+        const taujiId = state.shockwave_guests[0].id;
+        const already = nextExclusions.some(
+          ([a, b]) => (a === "G-007" && b === taujiId) || (a === taujiId && b === "G-007")
+        );
+        if (!already) {
+          nextExclusions.push(["G-007", taujiId]);
+        }
       }
 
       const res = await runSolve({
@@ -192,25 +209,7 @@ export default function StudioPage() {
         baseline_assignments: state.assignments,
       });
 
-      setState((prev) =>
-        prev
-          ? {
-              ...prev,
-              guests: nextGuests,
-              exclusions: nextExclusions,
-              assignments: res.assignments,
-              table_comfort: res.table_comfort,
-              metrics: res.metrics,
-              moves: res.moves,
-              worker_runs: res.worker_runs,
-              execution_mode: res.execution_mode,
-              execution_arn: res.execution_arn,
-              saved_plan_id: res.saved_plan_id,
-              cloudwatch_logged: res.cloudwatch_logged,
-              sns_message_id: res.sns_message_id,
-            }
-          : prev
-      );
+      applySolveUpdate(res, { guests: nextGuests, exclusions: nextExclusions });
       setShockwaveApplied(true);
       setActiveTab("diff");
       if (state.shockwave_guests[0]) {
@@ -219,7 +218,7 @@ export default function StudioPage() {
         setSelectedTableId(res.assignments[taujiId] || null);
       }
       setStatusBanner(
-        `Shockwave absorbed: 12 new guests seated with only ${res.metrics.moves_from_baseline} existing guest move(s).`
+        `Shockwave absorbed: ${newArrivals.length} new guests seated with only ${res.metrics.moves_from_baseline} existing guest move(s).`
       );
     } catch (err) {
       setStatusBanner(err instanceof Error ? err.message : "Shockwave failed");
@@ -242,6 +241,8 @@ export default function StudioPage() {
           }
         : prev
     );
+    setSelectedGuestId("G-001");
+    setSelectedTableId(baselineSnapshot.assignments["G-001"] || "T-01");
     setShockwaveApplied(false);
     setActiveTab("inspect");
     setStatusBanner("Restored 388-guest baseline snapshot.");
@@ -360,21 +361,7 @@ export default function StudioPage() {
           exclusions: nextExclusions,
           baseline_assignments: state.assignments,
         });
-        setState((prev) =>
-          prev
-            ? {
-                ...prev,
-                guests: nextGuests,
-                exclusions: nextExclusions,
-                assignments: res.assignments,
-                table_comfort: res.table_comfort,
-                metrics: res.metrics,
-                moves: res.moves,
-                worker_runs: res.worker_runs,
-                execution_mode: res.execution_mode,
-              }
-            : prev
-        );
+        applySolveUpdate(res, { guests: nextGuests, exclusions: nextExclusions });
         setNoteInput("");
         setStatusBanner(
           `${parsed.summary} Re-solved with ${res.metrics.moves_from_baseline} move(s).`

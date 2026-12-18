@@ -58,7 +58,7 @@ def build_mehta_kapoor_wedding(
     doors = [
         DraughtDoor(
             id="D-1",
-            label="Main Baraat Gate (North-East Wind)",
+            label="Main Baraat Gate",
             x=600.0,
             y=810.0,
             dx=0.0,
@@ -68,7 +68,7 @@ def build_mehta_kapoor_wedding(
         ),
         DraughtDoor(
             id="D-2",
-            label="Catering Service Door",
+            label="Service Door",
             x=40.0,
             y=590.0,
             dx=1.0,

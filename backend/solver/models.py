@@ -67,8 +67,8 @@ class SolverConstraints:
     exclusions: Set[Tuple[str, str]] = field(default_factory=set)
     # Family cohesion weight
     family_weight: float = 4.0
-    warmth_weight: float = 14.0
-    draught_penalty_weight: float = 18.0
+    warmth_weight: float = 22.0
+    draught_penalty_weight: float = 22.0
     exclusion_same_table_penalty: float = 500.0
     exclusion_adjacent_table_penalty: float = 95.0
     wheelchair_violation_penalty: float = 800.0

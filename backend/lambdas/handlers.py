@@ -67,7 +67,15 @@ def _deserialize_venue(data: Dict[str, Any]) -> VenueLayout:
 
 
 def _deserialize_guests(items: List[Dict[str, Any]]) -> List[Guest]:
-    return [Guest(**g) for g in items]
+    seen: Set[str] = set()
+    out: List[Guest] = []
+    for g in items:
+        gid = str(g["id"])
+        if gid in seen:
+            continue
+        seen.add(gid)
+        out.append(Guest(**g))
+    return out
 
 
 def _deserialize_exclusions(pairs: List[List[str]]) -> Set[Tuple[str, str]]:
@@ -80,14 +88,14 @@ def _deserialize_exclusions(pairs: List[List[str]]) -> Set[Tuple[str, str]]:
 
 
 def state_handler(event: Dict[str, Any], _context: Any) -> Dict[str, Any]:
-    """GET /api/state — load latest plan from DynamoDB or initialize wedding dataset."""
+    """GET /api/state — always serve the clean 388-guest baseline so every demo starts fresh."""
     venue, guests, constraints = build_mehta_kapoor_wedding(guest_count=388)
     kanpur = build_kanpur_shockwave_guests(start_index=389)
 
     if TABLE_NAME:
         table = _ddb.Table(TABLE_NAME)
         try:
-            item = table.get_item(Key={"PK": "EVENT#mehta-kapoor", "SK": "PLAN#latest"}).get("Item")
+            item = table.get_item(Key={"PK": "EVENT#mehta-kapoor", "SK": "PLAN#baseline_388"}).get("Item")
             if item and "payload" in item:
                 saved = json.loads(item["payload"])
                 return _resp(
@@ -116,7 +124,7 @@ def state_handler(event: Dict[str, Any], _context: Any) -> Dict[str, Any]:
             _ddb.Table(TABLE_NAME).put_item(
                 Item={
                     "PK": "EVENT#mehta-kapoor",
-                    "SK": "PLAN#latest",
+                    "SK": "PLAN#baseline_388",
                     "payload": json.dumps(payload),
                     "updated_at": int(time.time()),
                 }
@@ -280,10 +288,12 @@ def sfn_reduce_and_save_handler(event: Dict[str, Any], _context: Any) -> Dict[st
 def start_solve_handler(event: Dict[str, Any], _context: Any) -> Dict[str, Any]:
     """POST /api/solve or /api/shockwave — triggers Standard Step Functions and waits briefly for result."""
     body = _parse_body(event)
+    deduped_guests = [asdict(g) for g in _deserialize_guests(body["guests"])]
+    deduped_exclusions = [list(p) for p in sorted(_deserialize_exclusions(body.get("exclusions", [])))]
     sfn_input = {
         "venue": body["venue"],
-        "guests": body["guests"],
-        "exclusions": body.get("exclusions", []),
+        "guests": deduped_guests,
+        "exclusions": deduped_exclusions,
         "baseline_assignments": body.get("baseline_assignments"),
         "iterations": int(body.get("iterations", 14000)),
         "seeds": [7, 13, 29, 42, 73, 101],

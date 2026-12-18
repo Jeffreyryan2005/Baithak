@@ -32,7 +32,15 @@ def _deserialize_venue(data: Dict[str, Any]) -> VenueLayout:
 
 
 def _deserialize_guests(items: List[Dict[str, Any]]) -> List[Guest]:
-    return [Guest(**g) for g in items]
+    seen: Set[str] = set()
+    out: List[Guest] = []
+    for g in items:
+        gid = str(g["id"])
+        if gid in seen:
+            continue
+        seen.add(gid)
+        out.append(Guest(**g))
+    return out
 
 
 def _deserialize_exclusions(pairs: List[List[str]]) -> Set[Tuple[str, str]]:

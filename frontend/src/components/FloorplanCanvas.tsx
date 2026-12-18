@@ -579,55 +579,59 @@ export function FloorplanCanvas({
         ))}
 
         {/* Draggable Cold Draught Doors */}
-        {venue.doors.map((door) => (
-          <g
-            key={door.id}
-            transform={`translate(${door.x}, ${door.y})`}
-            className="cursor-grab active:cursor-grabbing"
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              setDragging({ kind: "door", id: door.id });
-            }}
-          >
-            <rect
-              x={-16}
-              y={-10}
-              width={32}
-              height={20}
-              rx={3}
-              fill="#2563EB"
-              stroke="#1C1917"
-              strokeWidth={1.5}
-            />
-            <text
-              x={0}
-              y={3}
-              textAnchor="middle"
-              className="fill-[#FAF7F2] text-[8px] font-semibold"
-              style={{ fontFamily: "var(--font-mono)" }}
+        {venue.doors.map((door) => {
+          const pillX = door.x < 120 ? 58 : door.x > venue.width - 120 ? -58 : 0;
+          const pillY = door.y > venue.height - 60 ? -24 : 24;
+          return (
+            <g
+              key={door.id}
+              transform={`translate(${door.x}, ${door.y})`}
+              className="cursor-grab active:cursor-grabbing"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                setDragging({ kind: "door", id: door.id });
+              }}
             >
-              WIND
-            </text>
-            <rect
-              x={-68}
-              y={-28}
-              width={136}
-              height={15}
-              rx={2}
-              fill="#1C1917"
-              fillOpacity={0.86}
-            />
-            <text
-              x={0}
-              y={-17.5}
-              textAnchor="middle"
-              className="fill-[#FAF7F2] text-[8px]"
-              style={{ fontFamily: "var(--font-mono)" }}
-            >
-              {door.label.slice(0, 24)}
-            </text>
-          </g>
-        ))}
+              <rect
+                x={-16}
+                y={-10}
+                width={32}
+                height={20}
+                rx={3}
+                fill="#2563EB"
+                stroke="#1C1917"
+                strokeWidth={1.5}
+              />
+              <text
+                x={0}
+                y={3}
+                textAnchor="middle"
+                className="fill-[#FAF7F2] text-[8px] font-semibold"
+                style={{ fontFamily: "var(--font-mono)" }}
+              >
+                WIND
+              </text>
+              <rect
+                x={pillX - 58}
+                y={pillY - 10}
+                width={116}
+                height={16}
+                rx={2}
+                fill="#1C1917"
+                fillOpacity={0.86}
+              />
+              <text
+                x={pillX}
+                y={pillY + 1}
+                textAnchor="middle"
+                className="fill-[#FAF7F2] text-[8px]"
+                style={{ fontFamily: "var(--font-mono)" }}
+              >
+                {door.label}
+              </text>
+            </g>
+          );
+        })}
       </svg>
     </div>
   );

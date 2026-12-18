@@ -86,7 +86,7 @@ export default function CardsPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search guest or table (e.g. Dadaji, T04)…"
-              className="rounded border border-[#D9D0C1] bg-[#FFFDF9] px-3 py-1.5 text-xs focus:border-[#1C1917] focus:outline-none"
+              className="w-64 sm:w-72 rounded border border-[#D9D0C1] bg-[#FFFDF9] px-3 py-1.5 text-xs focus:border-[#1C1917] focus:outline-none"
             />
             <button
               type="button"
