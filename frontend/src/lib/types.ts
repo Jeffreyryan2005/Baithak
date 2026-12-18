@@ -90,6 +90,8 @@ export interface BaithakState {
   execution_mode: string;
   execution_arn?: string;
   saved_plan_id?: string;
+  cloudwatch_logged?: boolean;
+  sns_message_id?: string;
 }
 
 export interface ParsedNoteResponse {

@@ -25,19 +25,26 @@ fi
 echo "==> [1/4] Building AWS SAM backend in $REGION..."
 sam build --template-file infra/template.yaml
 
-echo "==> [2/4] Deploying Step Functions, Lambda, API Gateway, DynamoDB, S3 & CloudFront..."
+echo "==> [2/4] Deploying Step Functions, Lambda, API Gateway, DynamoDB, SNS, CloudWatch, S3 & CloudFront..."
+EXTRA_PARAMS=""
+if [ -n "${ALERT_EMAIL:-}" ]; then
+  EXTRA_PARAMS="--parameter-overrides CaptainAlertEmail=${ALERT_EMAIL}"
+fi
+
 sam deploy \
   --stack-name "$STACK_NAME" \
   --region "$REGION" \
   --resolve-s3 \
   --capabilities CAPABILITY_IAM \
   --no-confirm-changeset \
-  --no-fail-on-empty-changeset
+  --no-fail-on-empty-changeset \
+  $EXTRA_PARAMS
 
 API_URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" --query "Stacks[0].Outputs[?OutputKey=='ApiBaseUrl'].OutputValue" --output text)
 FRONTEND_BUCKET=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" --query "Stacks[0].Outputs[?OutputKey=='FrontendBucketName'].OutputValue" --output text)
 CF_URL=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" --query "Stacks[0].Outputs[?OutputKey=='CloudFrontUrl'].OutputValue" --output text)
 SFN_ARN=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" --query "Stacks[0].Outputs[?OutputKey=='StateMachineArn'].OutputValue" --output text)
+CW_DASH=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --region "$REGION" --query "Stacks[0].Outputs[?OutputKey=='CloudWatchDashboard'].OutputValue" --output text)
 
 echo "==> [3/4] Building static Next.js frontend with NEXT_PUBLIC_API_URL=$API_URL..."
 pushd frontend >/dev/null
@@ -53,6 +60,7 @@ if [ -n "$DIST_ID" ] && [ "$DIST_ID" != "None" ]; then
 fi
 
 echo "==> [4/4] Deployment Complete!"
-echo "Live Frontend URL : $CF_URL"
-echo "API Gateway URL   : $API_URL"
-echo "Step Functions    : $SFN_ARN"
+echo "Live Frontend URL   : $CF_URL"
+echo "API Gateway URL     : $API_URL"
+echo "Step Functions ARN  : $SFN_ARN"
+echo "CloudWatch Dashboard: $CW_DASH"

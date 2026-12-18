@@ -58,6 +58,7 @@ class LambdaHandlerTests(unittest.TestCase):
         self.assertEqual(reduced["execution_mode"], "aws-step-functions-6x")
         self.assertEqual(reduced["metrics"]["seated_guests"], 388)
         self.assertEqual(len(reduced["worker_runs"]), 2)
+        self.assertTrue(reduced["cloudwatch_logged"])
 
     def test_hinglish_whatsapp_note_parser(self):
         _, guests, _ = build_mehta_kapoor_wedding(guest_count=388)

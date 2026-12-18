@@ -159,6 +159,8 @@ export default function StudioPage() {
               execution_mode: res.execution_mode,
               execution_arn: res.execution_arn,
               saved_plan_id: res.saved_plan_id,
+              cloudwatch_logged: res.cloudwatch_logged,
+              sns_message_id: res.sns_message_id,
             }
           : prev
       );
@@ -204,6 +206,8 @@ export default function StudioPage() {
               execution_mode: res.execution_mode,
               execution_arn: res.execution_arn,
               saved_plan_id: res.saved_plan_id,
+              cloudwatch_logged: res.cloudwatch_logged,
+              sns_message_id: res.sns_message_id,
             }
           : prev
       );
@@ -849,6 +853,16 @@ export default function StudioPage() {
                       {state.saved_plan_id && (
                         <div className="mt-1 text-[10px] text-[#57534E]">
                           DynamoDB Snapshot: {state.saved_plan_id}
+                        </div>
+                      )}
+                      {state.cloudwatch_logged && (
+                        <div className="mt-1 text-[10px] text-[#2D6A4F]">
+                          CloudWatch Metrics: Published (Baithak/Solver)
+                        </div>
+                      )}
+                      {state.sns_message_id && (
+                        <div className="mt-1 text-[10px] text-[#D97706]">
+                          SNS Captain Alert Sent: {state.sns_message_id}
                         </div>
                       )}
                     </div>

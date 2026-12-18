@@ -26,11 +26,14 @@ from solver.nlp_parser import parse_whatsapp_note
 TABLE_NAME = os.environ.get("BAITHAK_TABLE", "")
 BUCKET_NAME = os.environ.get("BAITHAK_BUCKET", "")
 STATE_MACHINE_ARN = os.environ.get("SOLVE_STATE_MACHINE_ARN", "")
+SNS_TOPIC_ARN = os.environ.get("BAITHAK_SNS_TOPIC_ARN", "")
 REGION = os.environ.get("AWS_REGION", "ap-south-1")
 
 _ddb = boto3.resource("dynamodb", region_name=REGION)
 _s3 = boto3.client("s3", region_name=REGION)
 _sfn = boto3.client("stepfunctions", region_name=REGION)
+_sns = boto3.client("sns", region_name=REGION)
+_cw = boto3.client("cloudwatch", region_name=REGION)
 
 
 def _resp(status: int, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -230,6 +233,46 @@ def sfn_reduce_and_save_handler(event: Dict[str, Any], _context: Any) -> Dict[st
             }
         )
         output["saved_plan_id"] = plan_id
+
+    # Emit CloudWatch custom solver metrics for operational observability
+    try:
+        m = best["metrics"]
+        _cw.put_metric_data(
+            Namespace="Baithak/Solver",
+            MetricData=[
+                {"MetricName": "SolveLatencyMs", "Value": float(m["duration_ms"]), "Unit": "Milliseconds"},
+                {"MetricName": "HardConflicts", "Value": float(m["hard_conflicts"]), "Unit": "Count"},
+                {"MetricName": "AvgElderComfortPct", "Value": float(m["avg_elder_comfort"]) * 100.0, "Unit": "Percent"},
+                {"MetricName": "DisplacedGuests", "Value": float(m["moves_from_baseline"]), "Unit": "Count"},
+            ],
+        )
+        output["cloudwatch_logged"] = True
+    except Exception:
+        output["cloudwatch_logged"] = False
+
+    # Dispatch concise SNS floor-captain alert when plan updates or moves occur
+    if SNS_TOPIC_ARN:
+        try:
+            m = best["metrics"]
+            moved_lines = [
+                f"- {mv['guest_name']}: {mv['from_table_id'] or 'NEW'} -> {mv['to_table_id']} ({mv['reason']})"
+                for mv in best["moves"][:15]
+            ]
+            msg = (
+                f"Baithak Seating Update ({m['seated_guests']} guests seated)\n"
+                f"Hard conflicts: {m['hard_conflicts']} | Wheelchair violations: {m['wheelchair_violations']}\n"
+                f"Avg elder warmth: {round(m['avg_elder_comfort'] * 100)}% | Existing guests moved: {m['moves_from_baseline']}\n"
+            )
+            if moved_lines:
+                msg += "\nSeat Changes:\n" + "\n".join(moved_lines)
+            sns_res = _sns.publish(
+                TopicArn=SNS_TOPIC_ARN,
+                Subject=f"Baithak Plan Updated: {m['seated_guests']} Seated ({m['moves_from_baseline']} Moved)",
+                Message=msg,
+            )
+            output["sns_message_id"] = sns_res.get("MessageId", "published")
+        except Exception:
+            pass
 
     return output
 

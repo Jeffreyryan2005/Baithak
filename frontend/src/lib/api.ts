@@ -48,6 +48,8 @@ export interface SolveResponse {
   execution_mode: string;
   execution_arn?: string;
   saved_plan_id?: string;
+  cloudwatch_logged?: boolean;
+  sns_message_id?: string;
 }
 
 export function runSolve(params: {

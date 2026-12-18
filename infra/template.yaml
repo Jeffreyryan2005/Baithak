@@ -4,6 +4,15 @@ Description: >
   Baithak - Winter Wedding Spatial & Constraint Seating Solver
   (AWS Step Functions + Lambda Python 3.13 + DynamoDB + S3 + CloudFront)
 
+Parameters:
+  CaptainAlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional email address to receive AWS SNS floor-captain seat change alerts
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref CaptainAlertEmail, ""]]
+
 Globals:
   Function:
     Runtime: python3.12
@@ -15,7 +24,8 @@ Globals:
       Variables:
         BAITHAK_TABLE: !Ref BaithakTable
         BAITHAK_BUCKET: !Ref BaithakArtifactsBucket
-        BEDROCK_MODEL_ID: ""
+        BAITHAK_SNS_TOPIC_ARN: !Ref BaithakCaptainAlerts
+        BEDROCK_MODEL_ID: "apac.amazon.nova-micro-v1:0"
 
 Resources:
   BaithakApi:
@@ -57,6 +67,55 @@ Resources:
               - GET
             AllowedHeaders:
               - "*"
+
+  BaithakCaptainAlerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: baithak-captain-alerts
+
+  BaithakCaptainEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref BaithakCaptainAlerts
+      Protocol: email
+      Endpoint: !Ref CaptainAlertEmail
+
+  BaithakOpsDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: Baithak-Winter-Solver-Ops
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric",
+              "x": 0, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "metrics": [
+                  [ "Baithak/Solver", "SolveLatencyMs", { "stat": "Average" } ]
+                ],
+                "region": "${AWS::Region}",
+                "title": "Annealing Worker Latency (ms)",
+                "period": 60
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12, "y": 0, "width": 12, "height": 6,
+              "properties": {
+                "metrics": [
+                  [ "Baithak/Solver", "AvgElderComfortPct" ],
+                  [ "Baithak/Solver", "DisplacedGuests" ],
+                  [ "Baithak/Solver", "HardConflicts" ]
+                ],
+                "region": "${AWS::Region}",
+                "title": "Elder Thermal Comfort % & Minimal-Diff Moves",
+                "period": 60
+              }
+            }
+          ]
+        }
 
   BaithakFrontendBucket:
     Type: AWS::S3::Bucket
@@ -173,6 +232,12 @@ Resources:
       Policies:
         - DynamoDBCrudPolicy:
             TableName: !Ref BaithakTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt BaithakCaptainAlerts.TopicName
+        - Statement:
+            - Effect: Allow
+              Action: cloudwatch:PutMetricData
+              Resource: "*"
 
   SolveStateMachine:
     Type: AWS::Serverless::StateMachine
@@ -248,3 +313,9 @@ Outputs:
   DynamoTableName:
     Description: DynamoDB Single Table
     Value: !Ref BaithakTable
+  SnsTopicArn:
+    Description: SNS Floor Captain Alert Topic
+    Value: !Ref BaithakCaptainAlerts
+  CloudWatchDashboard:
+    Description: CloudWatch Solver Telemetry Dashboard
+    Value: !Sub "https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=Baithak-Winter-Solver-Ops"
