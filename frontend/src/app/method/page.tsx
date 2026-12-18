@@ -75,7 +75,7 @@ export default function MethodPage() {
 
         <section className="rounded border border-[#D9D0C1] bg-[#FFFDF9] p-5">
           <div className="font-mono text-[11px] uppercase tracking-wider text-[#2D6A4F]">
-            03 · AWS Cloud Architecture (ap-south-1)
+            03 · AWS Cloud Architecture (ap-southeast-2)
           </div>
           <h2 className="mt-1 font-serif text-2xl text-[#1C1917]">
             Step Functions Parallel Map + DynamoDB Snapshots

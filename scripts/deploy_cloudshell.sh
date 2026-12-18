@@ -2,7 +2,7 @@
 set -euo pipefail
 
 STACK_NAME="baithak-winter-hacks"
-REGION="ap-south-1"
+REGION="${DEPLOY_REGION:-ap-southeast-2}"
 
 echo "==> [0/4] Checking runtimes in CloudShell..."
 # Ensure Node >= 20 for Next.js 16 static build

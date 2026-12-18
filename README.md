@@ -16,7 +16,7 @@ Winter shamiana seating is not a CRUD spreadsheet—it is a coupled **spatial ph
 
 ---
 
-## Architecture on AWS (`ap-south-1`)
+## Architecture on AWS (`ap-southeast-2`)
 
 * **Frontend:** Static Next.js 16 + TypeScript + Custom Architectural SVG Canvas hosted on **Amazon S3 + Amazon CloudFront**
 * **API Layer:** **Amazon API Gateway (HTTP API)** → **AWS Lambda (Python 3.13)**
@@ -66,7 +66,7 @@ Open `http://localhost:3000` (studio), `http://localhost:3000/method/` (math & A
 
 ## Deploy to AWS via CloudShell (One Command)
 
-In **AWS CloudShell** (`ap-south-1` Mumbai):
+In **AWS CloudShell**:
 ```bash
 git clone https://github.com/Jeffreyryan2005/Baithak.git
 cd Baithak
