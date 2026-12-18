@@ -22,7 +22,7 @@ Seating 400 guests at a North Indian winter *shamiana* reception is a coupled **
 * **Minimal-Perturbation Shockwave Re-Solver:** Adding the 12 surprise Kanpur guests (`388 → 400`) applies a displacement penalty (`w_move = 38.0`) over the baseline plan, absorbing all 12 newcomers with **only 1 existing guest moved** out of 388 and rendering exact seat-migration arrows + a Diff Log.
 * **Quiet Hinglish WhatsApp Note Parser (`backend/solver/nlp_parser.py`):** Extracts structured rules from messy family notes (e.g., *"Keep Brijmohan Chacha and Mahesh Mama apart"*) without turning the UI into a generic chatbot.
 
-## 3. Where AWS Fits (`ap-south-1` / `ap-southeast-2`)
+## 3. Where AWS Fits (`ap-southeast-2`)
 * **Amazon CloudFront + Amazon S3:** Serves the static Next.js CAD studio globally over HTTPS (`https://d3j7jbbkkqcfyo.cloudfront.net`) and hosts downloadable, print-ready table placards via S3 presigned URLs.
 * **Amazon API Gateway (HTTP API) + AWS Lambda (Python 3.13):** Exposes `/api/state`, `/api/comfort`, `/api/parse-note`, `/api/export`, `/api/solve`, and `/api/shockwave`.
 * **AWS Step Functions (`SolveStateMachine`):** Standard workflow orchestrating a **6-worker Parallel Map** across seeds `[7, 13, 29, 42, 73, 101]` and selecting the lowest-energy valid seating plan.
