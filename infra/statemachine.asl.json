@@ -1,0 +1,39 @@
+{
+  "Comment": "Baithak Parallel Multi-Seed Simulated Annealing & Minimal-Diff Orchestrator",
+  "StartAt": "ParallelSolverMap",
+  "States": {
+    "ParallelSolverMap": {
+      "Type": "Map",
+      "ItemsPath": "$.seeds",
+      "MaxConcurrency": 6,
+      "ItemSelector": {
+        "seed.$": "$$.Map.Item.Value",
+        "venue.$": "$.venue",
+        "guests.$": "$.guests",
+        "exclusions.$": "$.exclusions",
+        "baseline_assignments.$": "$.baseline_assignments",
+        "iterations.$": "$.iterations"
+      },
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "RunAnnealingWorker",
+        "States": {
+          "RunAnnealingWorker": {
+            "Type": "Task",
+            "Resource": "${SolveWorkerFunctionArn}",
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.worker_results",
+      "Next": "SelectBestAndSave"
+    },
+    "SelectBestAndSave": {
+      "Type": "Task",
+      "Resource": "${SolveReduceFunctionArn}",
+      "End": true
+    }
+  }
+}

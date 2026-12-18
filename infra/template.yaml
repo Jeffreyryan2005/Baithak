@@ -1,0 +1,250 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Baithak - Winter Wedding Spatial & Constraint Seating Solver
+  (AWS Step Functions + Lambda Python 3.13 + DynamoDB + S3 + CloudFront)
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 25
+    MemorySize: 512
+    Architectures:
+      - x86_64
+    Environment:
+      Variables:
+        BAITHAK_TABLE: !Ref BaithakTable
+        BAITHAK_BUCKET: !Ref BaithakArtifactsBucket
+        BEDROCK_MODEL_ID: ""
+
+Resources:
+  BaithakApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+
+  BaithakTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+  BaithakArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedOrigins:
+              - "*"
+            AllowedMethods:
+              - GET
+            AllowedHeaders:
+              - "*"
+
+  BaithakFrontendBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: index.html
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: false
+        BlockPublicPolicy: false
+        IgnorePublicAcls: false
+        RestrictPublicBuckets: false
+
+  BaithakFrontendBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BaithakFrontendBucket
+      PolicyDocument:
+        Statement:
+          - Sid: PublicReadForStaticSite
+            Effect: Allow
+            Principal: "*"
+            Action: s3:GetObject
+            Resource: !Sub "${BaithakFrontendBucket.Arn}/*"
+
+  BaithakCloudFront:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: FrontendS3Origin
+            DomainName: !Select [2, !Split ["/", !GetAtt BaithakFrontendBucket.WebsiteURL]]
+            CustomOriginConfig:
+              HTTPPort: 80
+              OriginProtocolPolicy: http-only
+        DefaultCacheBehavior:
+          TargetOriginId: FrontendS3Origin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+          CachedMethods:
+            - GET
+            - HEAD
+          ForwardedValues:
+            QueryString: false
+        CustomErrorResponses:
+          - ErrorCode: 404
+            ResponseCode: 200
+            ResponsePagePath: /index.html
+
+  StateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: lambdas.handlers.state_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BaithakTable
+      Events:
+        GetState:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BaithakApi
+            Path: /api/state
+            Method: GET
+
+  ComfortFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: lambdas.handlers.comfort_handler
+      Events:
+        PostComfort:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BaithakApi
+            Path: /api/comfort
+            Method: POST
+
+  ParseNoteFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: lambdas.handlers.parse_note_handler
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: bedrock:InvokeModel
+              Resource: "*"
+      Events:
+        PostParseNote:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BaithakApi
+            Path: /api/parse-note
+            Method: POST
+
+  SolveWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: lambdas.handlers.sfn_worker_handler
+      MemorySize: 1024
+
+  SolveReduceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: lambdas.handlers.sfn_reduce_and_save_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BaithakTable
+
+  SolveStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      DefinitionUri: statemachine.asl.json
+      DefinitionSubstitutions:
+        SolveWorkerFunctionArn: !GetAtt SolveWorkerFunction.Arn
+        SolveReduceFunctionArn: !GetAtt SolveReduceFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref SolveWorkerFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref SolveReduceFunction
+
+  StartSolveFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: lambdas.handlers.start_solve_handler
+      Environment:
+        Variables:
+          SOLVE_STATE_MACHINE_ARN: !Ref SolveStateMachine
+      Policies:
+        - StepFunctionsExecutionPolicy:
+            StateMachineName: !GetAtt SolveStateMachine.Name
+        - Statement:
+            - Effect: Allow
+              Action: states:DescribeExecution
+              Resource: "*"
+      Events:
+        PostSolve:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BaithakApi
+            Path: /api/solve
+            Method: POST
+        PostShockwave:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BaithakApi
+            Path: /api/shockwave
+            Method: POST
+
+  ExportPlacardsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: ../backend
+      Handler: lambdas.handlers.export_placards_handler
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref BaithakArtifactsBucket
+      Events:
+        PostExport:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BaithakApi
+            Path: /api/export
+            Method: POST
+
+Outputs:
+  ApiBaseUrl:
+    Description: API Gateway HTTP API endpoint
+    Value: !Sub "https://${BaithakApi}.execute-api.${AWS::Region}.amazonaws.com"
+  CloudFrontUrl:
+    Description: Live HTTPS Frontend URL
+    Value: !Sub "https://${BaithakCloudFront.DomainName}"
+  FrontendBucketName:
+    Description: S3 Bucket for static frontend
+    Value: !Ref BaithakFrontendBucket
+  StateMachineArn:
+    Description: AWS Step Functions Solver ARN
+    Value: !Ref SolveStateMachine
+  DynamoTableName:
+    Description: DynamoDB Single Table
+    Value: !Ref BaithakTable
