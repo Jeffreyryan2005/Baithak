@@ -4,6 +4,10 @@ Seat **400 guests** at an Indian winter wedding without putting grandparents in 
 
 Built for **Winter Hacks (Event 03 · Bharat Builds Tour)** by **Jeffrey Ryan** & **Imaya Thillai S** (Dec 18–20, 2026).
 
+**Live App (CloudFront HTTPS):** https://d3j7jbbkkqcfyo.cloudfront.net  
+**Table Cards:** https://d3j7jbbkkqcfyo.cloudfront.net/cards/ · **Method & Math:** https://d3j7jbbkkqcfyo.cloudfront.net/method/  
+**Live API Gateway (`ap-southeast-2`):** https://ldz4u11dg4.execute-api.ap-southeast-2.amazonaws.com
+
 ---
 
 ## Why This Exists (The Hard Part)
