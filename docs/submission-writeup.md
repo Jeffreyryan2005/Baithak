@@ -5,7 +5,7 @@
 **Table Cards Directory:** https://d3j7jbbkkqcfyo.cloudfront.net/cards/  
 **Math & AWS Architecture:** https://d3j7jbbkkqcfyo.cloudfront.net/method/  
 **Public Repository:** https://github.com/Jeffreyryan2005/Baithak  
-**Demo Video:** `<ADD_UNLISTED_YOUTUBE_LINK_UNDER_3_MIN>`
+**Demo Video:** https://youtu.be/b-bIVoPK9as
 
 ---
 
