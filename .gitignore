@@ -19,3 +19,5 @@ samconfig.toml
 # OS / IDE
 .DS_Store
 Thumbs.db
+*.mp4
+demo/
